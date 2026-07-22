@@ -30,6 +30,7 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: resolve(__dirname, 'src/preload/index.ts'),
+          hooks: resolve(__dirname, 'src/preload/hooks.ts'),
         },
         output: { format: 'cjs', entryFileNames: '[name].cjs' },
       },
