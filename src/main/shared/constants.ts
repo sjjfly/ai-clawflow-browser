@@ -24,7 +24,7 @@ export const IPC = {
   CAPTURE_STOP: 'capture:stop',
   CAPTURE_STATUS: 'capture:status',
 
-  HOOK_REPORT: 'tab:hook-report',
+  TAB_HOOK_REPORT: 'tab:hook-report',
 } as const;
 
 export type IpcChannel = (typeof IPC)[keyof typeof IPC];
