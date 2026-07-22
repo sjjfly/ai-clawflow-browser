@@ -4,6 +4,7 @@ import type { SessionStore } from '@main/services/session-store';
 import { registerHealthRoute } from './routes/health';
 import { registerSessionRoutes } from './routes/session';
 import { registerRequestsRoutes } from './routes/requests';
+import { registerSessionEventsWs } from './ws/session-events';
 
 export interface EmbeddedServerOptions {
   store: SessionStore;
@@ -26,6 +27,7 @@ export async function startEmbeddedServer(opts: EmbeddedServerOptions): Promise<
   registerHealthRoute(app, { version });
   registerSessionRoutes(app, opts.store);
   registerRequestsRoutes(app, opts.store);
+  await registerSessionEventsWs(app, opts.store);
 
   const address = await app.listen({ host: opts.host ?? '127.0.0.1', port: opts.port ?? 0 });
   const url = new URL(address);
