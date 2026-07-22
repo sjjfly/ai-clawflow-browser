@@ -13,6 +13,8 @@ async function createWindow() {
       preload: path.join(__dirname, '..', 'preload', 'index.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
+      // NOTE: intentional; preload reads process.argv (backend-port, tab-id).
+      // Do not enable sandbox without moving args through IPC first.
       sandbox: false,
     },
   });
