@@ -3,6 +3,15 @@ export const DEFAULT_SESSION_ID = 'default';
 
 export const IPC = {
   APP_BACKEND_PORT: 'app:backend-port',
+  APP_SAVE_FILE: 'app:save-file',
+  APP_GET_PERSIST: 'app:get-persist',
+  APP_SET_PERSIST: 'app:set-persist',
+
+  AI_GET_CONFIG: 'ai:get-config',
+  AI_SET_CONFIG: 'ai:set-config',
+  AI_TEST_CONFIG: 'ai:test-config',
+  AI_ANALYZE: 'ai:analyze',
+  AI_CHAT: 'ai:chat',
 
   TAB_NEW: 'tab:new',
   TAB_CLOSE: 'tab:close',
@@ -33,6 +42,8 @@ export const WS_EVENTS = {
   REQUEST_CAPTURED: 'request.captured',
   REQUEST_UPDATED: 'request.updated',
   SESSION_CLEARED: 'session.cleared',
+  /** 会话结构变化（新建/切换/删除/重命名）时推送完整快照 */
+  SESSIONS_CHANGED: 'sessions.changed',
 } as const;
 
 export type WsEventType = (typeof WS_EVENTS)[keyof typeof WS_EVENTS];

@@ -1,0 +1,52 @@
+appId: com.clawflow.browser
+productName: ClawFlow Browser
+copyright: Copyright © 2026 ClawFlow
+
+directories:
+  output: release
+  buildResources: build
+
+# 只打包构建产物与生产依赖；node_modules 生产依赖由 electron-builder 自动裁剪包含
+files:
+  - out/**
+  - package.json
+
+# 图标：将 build/icon.png（≥512x512，推荐 1024x1024）放入后，
+# electron-builder 会自动为 mac(icns)/win(ico)/linux 生成所需格式；
+# 未提供时使用 Electron 默认图标（不影响打包成功）。
+
+mac:
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+    - target: zip
+      arch: [arm64, x64]
+  category: public.app-category.developer-tools
+  # 无签名证书时进行 ad-hoc 签名，避免 CI/本地无证书导致失败
+  identity: null
+  artifactName: ${productName}-${version}-${arch}.${ext}
+
+dmg:
+  artifactName: ${productName}-${version}-${arch}.${ext}
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  artifactName: ${productName}-${version}-${arch}.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+
+linux:
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: deb
+      arch: [x64]
+  category: Development
+  maintainer: ClawFlow
+  artifactName: ${productName}-${version}-${arch}.${ext}

@@ -1,13 +1,13 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
-import type { SessionStore } from '@main/services/session-store';
+import type { SessionManager } from '@main/services/session-manager';
 import { registerHealthRoute } from './routes/health';
 import { registerSessionRoutes } from './routes/session';
 import { registerRequestsRoutes } from './routes/requests';
 import { registerSessionEventsWs } from './ws/session-events';
 
 export interface EmbeddedServerOptions {
-  store: SessionStore;
+  manager: SessionManager;
   host?: string;
   port?: number;
   version?: string;
@@ -25,9 +25,9 @@ export async function startEmbeddedServer(opts: EmbeddedServerOptions): Promise<
 
   const version = opts.version ?? '0.1.0';
   registerHealthRoute(app, { version });
-  registerSessionRoutes(app, opts.store);
-  registerRequestsRoutes(app, opts.store);
-  await registerSessionEventsWs(app, opts.store);
+  registerSessionRoutes(app, opts.manager);
+  registerRequestsRoutes(app, opts.manager);
+  await registerSessionEventsWs(app, opts.manager);
 
   const address = await app.listen({ host: opts.host ?? '127.0.0.1', port: opts.port ?? 0 });
   const url = new URL(address);

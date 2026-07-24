@@ -1,6 +1,13 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { IPC } from '@shared/constants';
-import type { BrowserBounds, TabInfo } from '@shared/types';
+import type {
+  AiChatRequest,
+  AiResult,
+  BrowserBounds,
+  CapturedRequest,
+  LlmConfig,
+  TabInfo,
+} from '@shared/types';
 
 const portArg = process.argv.find((a) => a.startsWith('--clawflow-backend-port='));
 const backendPort = portArg ? Number(portArg.split('=')[1]) : 8000;
@@ -9,22 +16,37 @@ const wsBaseUrl = `ws://127.0.0.1:${backendPort}/api`;
 
 const ipc = {
   backendPort: () => ipcRenderer.invoke(IPC.APP_BACKEND_PORT) as Promise<number>,
+  saveFile: (defaultPath: string, content: string) =>
+    ipcRenderer.invoke(IPC.APP_SAVE_FILE, { defaultPath, content }) as Promise<{
+      saved: boolean;
+      filePath?: string;
+    }>,
+  getPersist: () => ipcRenderer.invoke(IPC.APP_GET_PERSIST) as Promise<boolean>,
+  setPersist: (enabled: boolean) =>
+    ipcRenderer.invoke(IPC.APP_SET_PERSIST, { enabled }) as Promise<boolean>,
 
-  newTab: (url?: string) => ipcRenderer.invoke(IPC.TAB_NEW, { url }) as Promise<TabInfo>,
-  closeTab: (tabId: number) => ipcRenderer.invoke(IPC.TAB_CLOSE, { tabId }) as Promise<boolean>,
+  aiGetConfig: () => ipcRenderer.invoke(IPC.AI_GET_CONFIG) as Promise<LlmConfig>,
+  aiSetConfig: (config: LlmConfig) =>
+    ipcRenderer.invoke(IPC.AI_SET_CONFIG, config) as Promise<LlmConfig>,
+  aiTestConfig: (config: LlmConfig) =>
+    ipcRenderer.invoke(IPC.AI_TEST_CONFIG, config) as Promise<AiResult>,
+  aiAnalyze: (req: CapturedRequest) =>
+    ipcRenderer.invoke(IPC.AI_ANALYZE, req) as Promise<AiResult>,
+  aiChat: (payload: AiChatRequest) =>
+    ipcRenderer.invoke(IPC.AI_CHAT, payload) as Promise<AiResult>,
+
   listTabs: () => ipcRenderer.invoke(IPC.TAB_LIST) as Promise<TabInfo[]>,
-  setActive: (tabId: number) => ipcRenderer.invoke(IPC.TAB_SET_ACTIVE, { tabId }) as Promise<boolean>,
   setBounds: (bounds: BrowserBounds) => ipcRenderer.invoke(IPC.TAB_SET_BOUNDS, { bounds }) as Promise<boolean>,
   hideAll: () => ipcRenderer.invoke(IPC.TAB_HIDE_ALL) as Promise<boolean>,
-  navigate: (tabId: number, url: string) => ipcRenderer.invoke(IPC.TAB_NAVIGATE, { tabId, url }) as Promise<boolean>,
-  goBack: (tabId: number) => ipcRenderer.invoke(IPC.TAB_GO_BACK, { tabId }) as Promise<boolean>,
-  goForward: (tabId: number) => ipcRenderer.invoke(IPC.TAB_GO_FORWARD, { tabId }) as Promise<boolean>,
-  reload: (tabId: number) => ipcRenderer.invoke(IPC.TAB_RELOAD, { tabId }) as Promise<boolean>,
-  devtools: (tabId: number) => ipcRenderer.invoke(IPC.TAB_DEVTOOLS, { tabId }) as Promise<boolean>,
-  clearStorage: (tabId: number) => ipcRenderer.invoke(IPC.TAB_CLEAR_STORAGE, { tabId }) as Promise<boolean>,
+  navigate: (url: string) => ipcRenderer.invoke(IPC.TAB_NAVIGATE, { url }) as Promise<boolean>,
+  goBack: () => ipcRenderer.invoke(IPC.TAB_GO_BACK) as Promise<boolean>,
+  goForward: () => ipcRenderer.invoke(IPC.TAB_GO_FORWARD) as Promise<boolean>,
+  reload: () => ipcRenderer.invoke(IPC.TAB_RELOAD) as Promise<boolean>,
+  devtools: () => ipcRenderer.invoke(IPC.TAB_DEVTOOLS) as Promise<boolean>,
+  clearStorage: () => ipcRenderer.invoke(IPC.TAB_CLEAR_STORAGE) as Promise<boolean>,
 
-  startCapture: (tabId: number) => ipcRenderer.invoke(IPC.CAPTURE_START, { tabId }) as Promise<boolean>,
-  stopCapture: (tabId: number) => ipcRenderer.invoke(IPC.CAPTURE_STOP, { tabId }) as Promise<boolean>,
+  startCapture: () => ipcRenderer.invoke(IPC.CAPTURE_START) as Promise<boolean>,
+  stopCapture: () => ipcRenderer.invoke(IPC.CAPTURE_STOP) as Promise<boolean>,
 
   onTabUpdated: (cb: (tab: TabInfo) => void) => {
     const wrap = (_: unknown, tab: TabInfo) => cb(tab);

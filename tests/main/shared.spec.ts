@@ -7,9 +7,9 @@ describe('shared/constants', () => {
     expect(APP_NAME).toBe('ClawFlow Browser');
   });
 
-  it('IPC channels 全部以 tab: / capture: / app: 开头', () => {
+  it('IPC channels 全部以 tab: / capture: / app: / ai: 开头', () => {
     Object.values(IPC).forEach((ch) => {
-      expect(ch).toMatch(/^(tab|capture|app):/);
+      expect(ch).toMatch(/^(tab|capture|app|ai):/);
     });
   });
 

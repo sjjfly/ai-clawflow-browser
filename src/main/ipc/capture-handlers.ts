@@ -4,8 +4,8 @@ import { IPC } from '@shared/constants';
 
 export function registerCaptureHandlers(mgr: BrowserManager): () => void {
   const handlers: Array<[string, (...a: any[]) => any]> = [
-    [IPC.CAPTURE_START, (_e, arg: { tabId: number }) => mgr.startCapture(arg.tabId)],
-    [IPC.CAPTURE_STOP, (_e, arg: { tabId: number }) => mgr.stopCapture(arg.tabId)],
+    [IPC.CAPTURE_START, () => mgr.startCapture()],
+    [IPC.CAPTURE_STOP, () => mgr.stopCapture()],
   ];
   for (const [ch, fn] of handlers) ipcMain.handle(ch, fn);
   return () => {

@@ -58,6 +58,11 @@ export class SessionStore extends EventEmitter {
     return this.requests.find((r) => r.id === id);
   }
 
+  /** 批量载入历史请求（保留原始 id，不触发事件），用于持久化恢复 */
+  hydrate(requests: CapturedRequest[]): void {
+    this.requests = requests.slice();
+  }
+
   list(filter: ListFilter = {}): CapturedRequest[] {
     let out = this.requests;
     if (filter.tabId !== undefined) out = out.filter((r) => r.tabId === filter.tabId);

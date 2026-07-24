@@ -1,9 +1,10 @@
 import type { FastifyInstance } from 'fastify';
-import type { SessionStore } from '@main/services/session-store';
+import type { SessionManager } from '@main/services/session-manager';
 
-export function registerRequestsRoutes(app: FastifyInstance, store: SessionStore): void {
+export function registerRequestsRoutes(app: FastifyInstance, manager: SessionManager): void {
   app.get<{
     Querystring: {
+      sessionId?: string;
       tabId?: string;
       source?: 'cdp' | 'hook';
       method?: string;
@@ -23,16 +24,19 @@ export function registerRequestsRoutes(app: FastifyInstance, store: SessionStore
       limit: q.limit ? Number(q.limit) : undefined,
       offset: q.offset ? Number(q.offset) : undefined,
     };
-    const items = store.list(filter);
+    const items = manager.list(filter, q.sessionId);
     return { total: items.length, items };
   });
 
-  app.get<{ Params: { id: string } }>('/api/requests/:id', async (req, reply) => {
-    const r = store.getById(req.params.id);
-    if (!r) {
-      reply.code(404);
-      return { error: 'not_found', id: req.params.id };
-    }
-    return r;
-  });
+  app.get<{ Params: { id: string }; Querystring: { sessionId?: string } }>(
+    '/api/requests/:id',
+    async (req, reply) => {
+      const r = manager.getById(req.params.id, req.query.sessionId);
+      if (!r) {
+        reply.code(404);
+        return { error: 'not_found', id: req.params.id };
+      }
+      return r;
+    },
+  );
 }

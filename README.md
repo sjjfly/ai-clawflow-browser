@@ -2,81 +2,95 @@
 
 AI 辅助抓包分析桌面工具（内嵌浏览器 + CDP 抓包 + AI 分析）。
 
-`ai_clawflow` 主项目 De-Electronize Step 2 的独立 Electron 项目：把 BrowserView + CDP + AI 分析拆到独立进程，与主项目（Python 后端 + 工作流引擎）解耦。
+在一个内嵌浏览器里边浏览边抓包，按会话隔离管理请求，配合离线代码生成、跨请求关联可视化、会话审计，以及可选的 LLM 智能分析，帮助做 Web 接口调试与逆向前期分析。
 
-## M0 已交付能力
+## 功能特性
 
-- 多 Tab 内嵌浏览器（WebContentsView），地址栏 + 前进/后退/刷新/DevTools
-- CDP 网络抓包（Network domain）：`requestWillBeSent` / `responseReceived` / `loadingFinished`
-- 页面级 fetch/XHR hook（`preload/hooks.cjs` + `webFrame.executeJavaScript`）
-- 内嵌 Fastify HTTP + WebSocket 服务（`127.0.0.1` + 随机空闲端口）：
-  - `GET /api/health`
-  - `GET /api/session`、`DELETE /api/session/requests`
-  - `GET /api/requests`（filter: tabId/source/method/host/urlContains/limit/offset）、`GET /api/requests/:id`
-  - `WS /api/session/events`（`request.captured` / `session.cleared`）
-- 内存 SessionStore（应用生命周期，退出即清空；无 SQLite 持久化）
-- 单 Session、Multi-Tab 共享
-- Renderer 最小 UI：AddressBar + WebViewFrame（bounds 上报）+ RequestList（Zustand + WS 实时同步）
+### 内嵌浏览器 & 多会话
+- 内嵌浏览器（Electron `WebContentsView`）：地址栏 + 前进 / 后退 / 刷新 / 停止 / 清空抓包。
+- **多会话管理**：左侧会话栏支持新建 / 切换 / 删除 / 双击重命名；**每个会话拥有独立的浏览视图与请求集合**，切换会话即切换页面（各自保留页面与前进/后退历史）。
+- **亮 / 暗双主题**，一键切换。
 
-**尚未包含**（M1+ 规划）：
-- AI 分析（单请求参数分析、Session 审计、跨请求关联、cURL/Python/Node 代码生成、Chat UI）
-- LLM 配置面板（`electron-store`）
-- 请求详情 Drawer、虚拟滚动、搜索过滤 UI
-- Windows / Linux 打包
+### 网络抓包
+- 基于 Chrome DevTools Protocol（CDP Network domain）抓取请求：`requestWillBeSent` / `responseReceived` / `loadingFinished`。
+- 附加页面级 `fetch` / `XHR` hook，补齐前端发起的请求。
+- 抓包写入当前激活会话，实时通过 WebSocket 推送到界面。
+
+### 请求详情 & 搜索导出
+- **请求详情**：概览 / 请求 / 响应多 Tab，headers 键值表 + body 自动 JSON 美化 + base64/二进制标记 + 复制。
+- **搜索 / 过滤**：按 URL 关键字 + Method 实时过滤，显示「过滤数 / 总数」。
+- **导出 HAR / JSON**：一键导出当前会话全部请求（HAR 1.2 可导入 Chrome DevTools / Charles / Fiddler）。
+
+### 代码生成（离线，无需 LLM）
+- 请求详情「代码」Tab 一键生成 **cURL / Python(`requests`) / Node(`fetch`)** 可运行代码，含 headers/body，shell 转义、`base64:` body 自动解码。
+
+### AI 智能分析（需配置 LLM）
+- **单请求分析**：解读接口用途、关键参数（签名/加密/时间戳/token 等）、可能的加密/签名算法猜测与复现建议。
+- **会话级 AI Chat**：基于当前会话全部抓包请求做多轮对话式分析，可用「#序号」引用具体请求，可勾选附带选中请求的完整明细。
+- LLM 调用在主进程完成，API Key 不进入网页上下文；兼容任意 OpenAI 兼容接口（可配 Base URL / API Key / Model 并测试连接）。
+
+### 跨请求关联 & 审计（离线，无需 LLM）
+- **跨请求关联可视化**：自动分析参数流转——某请求响应产出的值（`Set-Cookie` / 响应体字段）被后续请求当作 query / Cookie / Authorization / 请求体带入时，画成弧线依赖图 + 可点击的关联明细，快速看清鉴权/签名链路。
+- **Session 审计视图**：概览（请求数/域名数/响应总量/时间跨度、方法与状态码分布）、按域名聚合、敏感字段高亮（token/鉴权/会话/密码/签名/密钥等，值脱敏展示）、请求时间线。
+
+### 会话持久化
+- 侧边栏「保留会话」开关：开启后会话结构与请求（含 body）落盘到本地 JSON，下次启动自动恢复，并可自动重开上次浏览的页面。
 
 ## 技术栈
 
 - **Electron 33** + **electron-vite 3** + **electron-builder**
-- **主进程**：Node.js 22, TypeScript, **Fastify 5**, `@fastify/cors`, `@fastify/websocket`
+- **主进程**：Node.js, TypeScript, **Fastify 5**（`@fastify/cors` / `@fastify/websocket`）
 - **渲染进程**：React 18, TypeScript, TailwindCSS, **Zustand**
 - **测试**：Vitest 2（happy-dom）
 - **包管理**：pnpm 9
 
-## 目录结构
-
-```
-src/
-├─ main/                    Electron 主进程
-│  ├─ index.ts              入口：Fastify + BrowserWindow + IPC handlers
-│  ├─ browser/
-│  │  ├─ browser-manager.ts WebContentsView 多 Tab 管理
-│  │  └─ cdp-capture.ts     CDP Network domain 抓包，写入 SessionStore
-│  ├─ server/
-│  │  ├─ embedded.ts        Fastify 启动 + 路由挂载
-│  │  ├─ routes/            HTTP 路由（health / session / requests）
-│  │  └─ ws/                WebSocket 端点（session-events）
-│  ├─ services/
-│  │  └─ session-store.ts   内存请求存储 + EventEmitter
-│  ├─ ipc/                  IPC handlers（tab / capture / app）
-│  └─ shared/               constants + types（被 preload/renderer 共享）
-├─ preload/
-│  ├─ index.ts              主窗口 preload：contextBridge → window.clawflowBrowser
-│  └─ hooks.ts              WebContentsView 内嵌页 preload：fetch/XHR hook 注入
-└─ renderer/
-   └─ src/
-      ├─ App.tsx            3 区布局
-      ├─ components/        AddressBar / WebViewFrame / RequestList
-      ├─ services/          api / ws / ipc 客户端封装
-      └─ stores/            Zustand sessionStore
-
-tests/                      Vitest 单元测试
-out/                        electron-vite 构建产物
-```
-
-## 常用命令
-
-> **注意**：本项目位于 `ai_clawflow` monorepo 同级目录，但不在同一 pnpm workspace 内。若从上级目录运行 pnpm 需加 `--ignore-workspace`。
+## 快速开始
 
 ```bash
 pnpm install        # 安装依赖
-pnpm dev            # 启动 electron-vite 开发模式（自动打开 Electron 窗口）
+pnpm dev            # 启动开发模式（自动打开 Electron 窗口）
+```
+
+> 若 `pnpm dev` 报 `Cannot read properties of undefined (reading 'isPackaged')`：说明环境变量 `ELECTRON_RUN_AS_NODE=1` 让 Electron 以纯 Node 模式启动。执行 `unset ELECTRON_RUN_AS_NODE && pnpm dev` 即可（若每次新终端都存在，检查 `~/.zshrc` / `~/.zshenv`）。
+
+### 常用命令
+
+```bash
 pnpm build          # 生产构建（main + preload + renderer 三通道）
-pnpm typecheck      # tsconfig.node.json + tsconfig.web.json 双 tsconfig 类型检查
-pnpm test           # 运行 vitest 单测（32 tests / 8 files）
+pnpm typecheck      # 双 tsconfig 类型检查
+pnpm test           # 运行 vitest 单测
 pnpm test:watch     # watch 模式
 pnpm lint           # ESLint
 pnpm format         # Prettier 格式化
 ```
+
+### 使用说明
+
+1. 启动后在地址栏输入网址并 **Go**，页面在内嵌浏览器中打开。
+2. 点「**开始抓包**」开始记录网络请求；再点「**停止抓包**」暂停。
+3. 右侧统一面板通过顶部 Tab 切换 **请求列表 / 请求详情 / 关联 / 审计 / AI 对话**；面板左边缘可拖动调宽，右上角可折叠。
+4. 点击请求列表任一行查看详情，或在「代码」Tab 生成 cURL/Python/Node 代码。
+5. 需要 AI 分析前，先在侧边栏「**⚙️ 设置**」里填好 LLM 的 Base URL / API Key / Model 并「测试连接」。
+6. 用左侧会话栏新建 / 切换 / 重命名会话，不同会话彼此独立。
+
+## 打包发布（electron-builder）
+
+配置见根目录 `electron-builder.yml`，图标说明见 `build/README.md`。
+
+```bash
+pnpm pack:dir       # 仅打包为免安装目录（release/<platform>-<arch>/），最快，用于验证配置
+pnpm dist           # 打当前平台安装包 → release/
+pnpm dist:mac       # macOS：dmg + zip（arm64 + x64）
+pnpm dist:win       # Windows：NSIS 安装程序（x64）
+pnpm dist:linux     # Linux：AppImage + deb（x64）
+```
+
+- 产物统一输出到 `release/`（已加入 `.gitignore`）。
+- 仅打包 `out/**` + `package.json` + 生产依赖（`dependencies` 自动裁剪进 `app.asar`）。
+- macOS 未配置签名证书时以 ad-hoc 签名（`mac.identity: null`），本地可直接运行；首次打开若被拦截，右键 →「打开」，或执行 `xattr -dr com.apple.quarantine "/Applications/ClawFlow Browser.app"`。正式分发需配置签名与公证。
+- 跨平台：mac 包需在 macOS 构建，Windows/Linux 包建议在对应系统或 CI 上构建。
+- 应用图标：替换 `build/icon.png`（≥512×512，推荐 1024×1024）即可，electron-builder 自动转各平台格式。
+- 首次安装 Electron 二进制若下载超时：项目 `.npmrc` 已配置淘宝镜像；仍失败时可手动 `unzip` 缓存 zip 到 `node_modules/.pnpm/electron@*/node_modules/electron/dist/` 并补写 `path.txt`。
 
 ## 架构：数据流
 
@@ -86,13 +100,13 @@ pnpm format         # Prettier 格式化
 │                                                                   │
 │  ┌────────────────┐   ┌────────────────┐   ┌──────────────────┐   │
 │  │ WebContentsView│──▶│  CdpCapture    │──▶│  SessionStore    │   │
-│  │  (每个 Tab)    │   │ (CDP Network)  │   │ (内存 + Emitter) │   │
+│  │  (每个会话)    │   │ (CDP Network)  │   │ (内存 + Emitter) │   │
 │  └────────────────┘   └────────────────┘   └────────┬─────────┘   │
 │                                                     │             │
 │                                                     ▼             │
 │  ┌────────────────────────────────────────────────────────────┐   │
 │  │  Fastify (127.0.0.1:随机端口)                              │   │
-│  │  • /api/health · /api/session · /api/requests              │   │
+│  │  • /api/health · /api/session · /api/requests · /api/sessions│  │
 │  │  • WS /api/session/events   ◀── EventEmitter               │   │
 │  └────────────────────────────────────────────────────────────┘   │
 │                          ▲                                        │
@@ -105,39 +119,36 @@ pnpm format         # Prettier 格式化
 │  • services/api.ts     ── fetch()                                 │
 │  • services/ws.ts      ── WebSocket + 指数退避重连                │
 │  • services/ipc.ts     ── window.clawflowBrowser.ipc              │
-│  • stores/sessionStore ── Zustand                                 │
+│  • stores/*            ── Zustand（session / ui / chat）          │
 └───────────────────────────────────────────────────────────────────┘
                            ▲
-                           │ IPC (原生交互：Tab bounds / DevTools / capture ctrl)
+                           │ IPC（原生交互：视图 bounds / DevTools / 启停抓包）
                            │
                     Preload (contextBridge)
 ```
 
-- **HTTP + WS**：数据平面（Session、Requests、请求推送）
-- **IPC**：控制平面（Tab 生命周期、WebContentsView bounds 布局、DevTools、启停抓包）
+- **HTTP + WS**：数据平面（会话、请求、请求推送）。
+- **IPC**：控制平面（视图布局 bounds、DevTools、启停抓包、导航）。
 
-## 与主项目 `ai_clawflow` 的关系
+## 目录结构
 
-- **完全独立**：不共享代码库、不共享后端、不共享数据库
-- 组件设计沿用 `ai_clawflow` 前端风格（Tailwind + Zustand）方便未来复用
-- 主项目专注 Python 后端 + Frida + 工作流引擎 + PC 自动化
-- 本项目专注：浏览器抓包 + Web 逆向前期分析 + AI 辅助
+```
+src/
+├─ main/                    Electron 主进程
+│  ├─ index.ts              入口：Fastify + BrowserWindow + IPC handlers
+│  ├─ browser/              WebContentsView 会话视图管理 + CDP 抓包
+│  ├─ server/               Fastify（health / session / requests / sessions + WS）
+│  ├─ services/             会话存储/管理、持久化、LLM 配置与客户端
+│  ├─ ipc/                  IPC handlers（tab / capture / app / ai）
+│  └─ shared/               constants + types（被 preload/renderer 共享）
+├─ preload/                 contextBridge → window.clawflowBrowser + 内嵌页 hook 注入
+└─ renderer/src/            React 界面（会话栏 / 地址栏 / 浏览器 / 右侧统一面板）
+   ├─ components/           SessionSidebar / AddressBar / WebViewFrame / RightPanel / Correlation / Audit / Chat / Settings ...
+   ├─ services/             api / ws / ipc + exporters（HAR/JSON）+ codegen + correlate + audit
+   └─ stores/               Zustand（sessionStore / uiStore / chatStore）
 
-## 开发规范
-
-- **TDD**：新功能先写失败测试再实现
-- **类型安全**：主进程与 preload 共享 `src/main/shared/*`，渲染进程通过 `@shared/*` alias 引用同一份定义
-- **YAGNI**：不引入未使用的抽象；SQLite / 持久化 / 复杂过滤 UI 等推迟到 M1+
-
-## 里程碑
-
-- ✅ **M0 Scaffold**：完成骨架 + 抓包 + 前后端最小闭环（本 README 描述范围）
-- 🚧 **M1**：请求详情 Drawer、搜索/过滤、导出（HAR/JSON）、Session 持久化选项
-- 🚧 **M2**：AI 分析（单请求 → cURL / Python / Node）、LLM 配置面板
-- 🚧 **M3**：Session 审计、跨请求关联、Chat UI
-- 🚧 **M4**：Windows/Linux 打包、发布流水线
-
-详细里程碑规划见 `../ai_clawflow/docs/superpowers/plans/`。
+tests/                      Vitest 单元测试
+```
 
 ## License
 

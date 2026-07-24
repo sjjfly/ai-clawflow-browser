@@ -1,9 +1,10 @@
 import type { WS_EVENTS } from '@shared/constants';
-import type { CapturedRequest } from '@shared/types';
+import type { CapturedRequest, SessionsSnapshot } from '@shared/types';
 
 export type WsMessage =
-  | { type: typeof WS_EVENTS.REQUEST_CAPTURED; data: CapturedRequest; ts: number }
-  | { type: typeof WS_EVENTS.SESSION_CLEARED; ts: number };
+  | { type: typeof WS_EVENTS.REQUEST_CAPTURED; data: CapturedRequest; sessionId: string; ts: number }
+  | { type: typeof WS_EVENTS.SESSION_CLEARED; sessionId: string; ts: number }
+  | { type: typeof WS_EVENTS.SESSIONS_CHANGED; data: SessionsSnapshot; ts: number };
 
 export interface WsClient {
   close(): void;

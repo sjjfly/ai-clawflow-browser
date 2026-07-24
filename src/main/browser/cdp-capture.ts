@@ -1,6 +1,10 @@
 import type { WebContents } from 'electron';
-import type { SessionStore } from '@main/services/session-store';
 import type { CapturedRequest } from '@shared/types';
+
+/** 抓包写入目标：SessionStore 或 SessionManager 适配器均可满足 */
+export interface RequestSink {
+  add(input: Omit<CapturedRequest, 'id'>): CapturedRequest;
+}
 
 interface PendingRequest {
   requestId: string;
@@ -49,7 +53,7 @@ export class CdpCapture {
 
   constructor(
     private readonly wc: WebContents,
-    private readonly store: SessionStore,
+    private readonly store: RequestSink,
     private ctx: CdpCaptureCtx,
   ) {}
 
